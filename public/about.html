@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>О проекте — Список покупок</title>
+    <title>О проекте — Портфолио проектов</title>
     <meta name="theme-color" content="#0b7d7d" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" href="/icon-192.png" />
@@ -23,7 +23,7 @@
         <section class="card">
           <h2 class="section-title">Что это</h2>
           <p>
-            Учебный мини-сервер на Node.js и Express: CRUD-список покупок поверх SQLite,
+            Учебный мини-сервер на Node.js и Express: CRUD-портфолио проектов поверх SQLite,
             статика и PWA-офлайн.
           </p>
         </section>
@@ -31,15 +31,15 @@
         <section class="card">
           <h2 class="section-title">Маршруты</h2>
           <ul>
-            <li><code>GET /</code> — страница списка покупок</li>
+            <li><code>GET /</code> — страница портфолио</li>
             <li><code>GET /about</code> — эта страница</li>
-            <li><code>GET /api/shopping</code> — все покупки (сортировка HIGH → MEDIUM → LOW)</li>
-            <li><code>GET /api/shopping?priority=HIGH</code> — фильтр по приоритету</li>
-            <li><code>POST /api/shopping</code> — добавить (<code>item_name</code>, <code>priority</code>)</li>
-            <li><code>PATCH /api/shopping/:id</code> — переключить <code>purchased</code></li>
-            <li><code>DELETE /api/shopping/:id</code> — удалить</li>
+            <li><code>GET /api/projects?q=&amp;tech=</code> — список проектов (сортировка по дате, новые сверху)</li>
+            <li><code>GET /api/projects/:id</code>, <code>GET /api/tech</code> — один проект и список тегов</li>
+            <li><code>POST /api/projects</code> — создать</li>
+            <li><code>PUT /api/projects/:id</code> — обновить</li>
+            <li><code>DELETE /api/projects/:id</code> — удалить</li>
           </ul>
-          <p class="muted">Неизвестный приоритет или пустое название — 400; несуществующий id — 404.</p>
+          <p class="muted">Пустой title или дата не в формате YYYY-MM-DD — 400; несуществующий id — 404.</p>
         </section>
 
         <section class="card">

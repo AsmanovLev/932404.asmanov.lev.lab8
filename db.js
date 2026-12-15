@@ -2,46 +2,84 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 
-const db = new DatabaseSync(path.join(__dirname, "shopping.db"));
-
+const db = new DatabaseSync(path.join(__dirname, "projects.db"));
 db.exec(fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8"));
 
-const PRIORITY_ORDER = "CASE priority WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 ELSE 3 END";
-
 const statements = {
-  all: db.prepare(`SELECT * FROM shopping_items ORDER BY ${PRIORITY_ORDER}, id`),
-  byPriority: db.prepare(`SELECT * FROM shopping_items WHERE priority = ? ORDER BY ${PRIORITY_ORDER}, id`),
-  byId: db.prepare("SELECT * FROM shopping_items WHERE id = ?"),
-  insert: db.prepare("INSERT INTO shopping_items (item_name, priority) VALUES (?, ?)"),
-  toggle: db.prepare(
-    "UPDATE shopping_items SET purchased = CASE purchased WHEN 0 THEN 1 ELSE 0 END, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+  all: db.prepare("SELECT * FROM projects ORDER BY date DESC, id DESC"),
+  byId: db.prepare("SELECT * FROM projects WHERE id = ?"),
+  insert: db.prepare(
+    "INSERT INTO projects (title, description, tech_stack, link, date) VALUES (?, ?, ?, ?, ?)"
   ),
-  remove: db.prepare("DELETE FROM shopping_items WHERE id = ?"),
+  update: db.prepare(
+    "UPDATE projects SET title = ?, description = ?, tech_stack = ?, link = ?, date = ? WHERE id = ?"
+  ),
+  remove: db.prepare("DELETE FROM projects WHERE id = ?"),
 };
 
-function getAll(priority) {
-  return priority ? statements.byPriority.all(priority) : statements.all.all();
+function getAll({ q, tech } = {}) {
+  let rows = statements.all.all();
+
+  if (q) {
+    const needle = q.trim().toLowerCase();
+    rows = rows.filter((row) => row.title.toLowerCase().includes(needle));
+  }
+
+  if (tech) {
+    const tag = tech.trim().toLowerCase();
+    rows = rows.filter((row) =>
+      row.tech_stack
+        .toLowerCase()
+        .split(",")
+        .map((part) => part.trim())
+        .includes(tag)
+    );
+  }
+
+  return rows;
 }
 
 function getById(id) {
   return statements.byId.get(id);
 }
 
-function create(itemName, priority) {
-  const result = statements.insert.run(itemName, priority);
+function create(project) {
+  const result = statements.insert.run(
+    project.title,
+    project.description,
+    project.tech_stack,
+    project.link,
+    project.date
+  );
   return getById(Number(result.lastInsertRowid));
 }
 
-function togglePurchased(id) {
-  const item = getById(id);
-  if (!item) return null;
-  statements.toggle.run(id);
-  return getById(id);
+function update(id, project) {
+  const result = statements.update.run(
+    project.title,
+    project.description,
+    project.tech_stack,
+    project.link,
+    project.date,
+    id
+  );
+  return result.changes > 0 ? getById(id) : null;
 }
 
 function remove(id) {
-  const result = statements.remove.run(id);
-  return result.changes > 0;
+  return statements.remove.run(id).changes > 0;
 }
 
-module.exports = { getAll, getById, create, togglePurchased, remove };
+function listTech() {
+  const tags = new Set();
+  statements.all.all().forEach((row) => {
+    row.tech_stack
+      .split(",")
+      .map((part) => part.trim().toLowerCase())
+      .filter(Boolean)
+      .forEach((tag) => tags.add(tag));
+  });
+  return [...tags].sort();
+}
+
+module.exports = { getAll, getById, create, update, remove, listTech };

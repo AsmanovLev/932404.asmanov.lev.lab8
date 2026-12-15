@@ -1,9 +1,22 @@
-const addForm = document.getElementById("add-form");
-const nameInput = document.getElementById("item-name");
-const prioritySelect = document.getElementById("priority");
-const filterSelect = document.getElementById("filter");
-const listElement = document.getElementById("list");
+const projectsElement = document.getElementById("projects");
+const tagsElement = document.getElementById("tags");
+const searchInput = document.getElementById("search");
+const viewToggle = document.getElementById("view-toggle");
+const addButton = document.getElementById("add-project");
 const statusText = document.getElementById("status");
+
+const dialog = document.getElementById("project-dialog");
+const form = document.getElementById("project-form");
+const dialogTitle = document.getElementById("dialog-title");
+const fields = {
+  title: document.getElementById("title"),
+  description: document.getElementById("description"),
+  tech_stack: document.getElementById("tech_stack"),
+  link: document.getElementById("link"),
+  date: document.getElementById("date"),
+};
+
+const state = { q: "", tech: "", view: "grid", editingId: null };
 
 async function request(url, options) {
   const response = await fetch(url, options);
@@ -13,90 +26,201 @@ async function request(url, options) {
   return data;
 }
 
-async function loadItems() {
-  if (!listElement) return;
+function renderTags(tags) {
+  if (!tagsElement) return;
+  tagsElement.innerHTML = "";
 
-  const priority = filterSelect.value;
-  const url = priority ? `/api/shopping?priority=${priority}` : "/api/shopping";
+  const all = document.createElement("button");
+  all.type = "button";
+  all.className = `tag-button${state.tech === "" ? " active" : ""}`;
+  all.textContent = "Все";
+  all.addEventListener("click", () => {
+    state.tech = "";
+    loadProjects();
+    loadTags();
+  });
+  tagsElement.appendChild(all);
 
-  try {
-    const items = await request(url);
-    listElement.innerHTML = "";
+  tags.forEach((tag) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `tag-button${state.tech === tag ? " active" : ""}`;
+    button.textContent = tag;
+    button.addEventListener("click", () => {
+      state.tech = state.tech === tag ? "" : tag;
+      loadProjects();
+      loadTags();
+    });
+    tagsElement.appendChild(button);
+  });
+}
 
-    if (items.length === 0) {
-      statusText.textContent = "Покупок нет";
-      return;
-    }
+function renderProjects(projects) {
+  if (!projectsElement) return;
+  projectsElement.innerHTML = "";
+  projectsElement.className = `projects ${state.view}`;
 
-    items.forEach((item) => {
-      const row = document.createElement("li");
-      row.className = `shopping-item priority-${item.priority.toLowerCase()}${item.purchased ? " purchased" : ""}`;
+  if (projects.length === 0) {
+    statusText.textContent = "Проектов не найдено";
+    return;
+  }
 
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = Boolean(item.purchased);
-      checkbox.setAttribute("aria-label", `Куплено: ${item.item_name}`);
-      checkbox.addEventListener("change", async () => {
-        await request(`/api/shopping/${item.id}`, { method: "PATCH" });
-        loadItems();
+  projects.forEach((project) => {
+    const card = document.createElement("article");
+    card.className = "project-card";
+
+    const title = document.createElement("h3");
+    title.textContent = project.title;
+
+    const date = document.createElement("time");
+    date.dateTime = project.date;
+    date.textContent = project.date;
+
+    const description = document.createElement("p");
+    description.textContent = project.description;
+
+    const stack = document.createElement("p");
+    stack.className = "stack";
+    project.tech_stack
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .forEach((part) => {
+        const tag = document.createElement("span");
+        tag.className = "badge";
+        tag.textContent = part;
+        stack.appendChild(tag);
       });
 
-      const title = document.createElement("span");
-      title.className = "item-name";
-      title.textContent = item.item_name;
+    const link = document.createElement("a");
+    link.href = project.link || "#";
+    link.textContent = project.link ? "Открыть" : "Без ссылки";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
 
-      const badge = document.createElement("span");
-      badge.className = "badge";
-      badge.textContent = item.priority;
+    const actions = document.createElement("div");
+    actions.className = "project-actions";
 
-      const removeButton = document.createElement("button");
-      removeButton.className = "btn";
-      removeButton.type = "button";
-      removeButton.textContent = "Удалить";
-      removeButton.addEventListener("click", async () => {
-        await request(`/api/shopping/${item.id}`, { method: "DELETE" });
-        loadItems();
-      });
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "btn btn-secondary";
+    editButton.textContent = "Изменить";
+    editButton.addEventListener("click", () => openDialog(project));
 
-      row.append(checkbox, title, badge, removeButton);
-      listElement.appendChild(row);
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "btn";
+    deleteButton.textContent = "Удалить";
+    deleteButton.addEventListener("click", async () => {
+      if (!confirm(`Удалить проект «${project.title}»?`)) return;
+      try {
+        await request(`/api/projects/${project.id}`, { method: "DELETE" });
+        loadProjects();
+        loadTags();
+      } catch (error) {
+        statusText.textContent = error.message;
+      }
     });
 
-    statusText.textContent = `Покупок: ${items.length}`;
+    actions.append(editButton, deleteButton);
+    card.append(title, date, description, stack, link, actions);
+    projectsElement.appendChild(card);
+  });
+
+  statusText.textContent = `Проектов: ${projects.length}`;
+}
+
+async function loadProjects() {
+  const params = new URLSearchParams();
+  if (state.q) params.set("q", state.q);
+  if (state.tech) params.set("tech", state.tech);
+
+  try {
+    const projects = await request(`/api/projects?${params.toString()}`);
+    renderProjects(projects);
   } catch (error) {
     statusText.textContent = error.message;
   }
 }
 
-if (addForm) {
-  addForm.addEventListener("submit", async (event) => {
+async function loadTags() {
+  try {
+    renderTags(await request("/api/tech"));
+  } catch (error) {
+    console.log(error);
+  }
+}
+
+function openDialog(project) {
+  if (!dialog) return;
+  state.editingId = project ? project.id : null;
+  dialogTitle.textContent = project ? "Редактирование проекта" : "Новый проект";
+  fields.title.value = project ? project.title : "";
+  fields.description.value = project ? project.description : "";
+  fields.tech_stack.value = project ? project.tech_stack : "";
+  fields.link.value = project ? project.link : "";
+  fields.date.value = project ? project.date : new Date().toISOString().slice(0, 10);
+  dialog.showModal();
+}
+
+if (addButton) addButton.addEventListener("click", () => openDialog(null));
+if (document.getElementById("cancel")) {
+  document.getElementById("cancel").addEventListener("click", () => dialog.close());
+}
+
+if (form) {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    const itemName = nameInput.value.trim();
-    if (!itemName) {
-      statusText.textContent = "Введите название покупки";
-      return;
-    }
+    const payload = {
+      title: fields.title.value.trim(),
+      description: fields.description.value.trim(),
+      tech_stack: fields.tech_stack.value.trim(),
+      link: fields.link.value.trim(),
+      date: fields.date.value,
+    };
 
     try {
-      await request("/api/shopping", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ item_name: itemName, priority: prioritySelect.value }),
-      });
-      nameInput.value = "";
-      loadItems();
+      if (state.editingId) {
+        await request(`/api/projects/${state.editingId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await request("/api/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      }
+      dialog.close();
+      loadProjects();
+      loadTags();
     } catch (error) {
       statusText.textContent = error.message;
     }
   });
 }
 
-if (filterSelect) {
-  filterSelect.addEventListener("change", loadItems);
+if (searchInput) {
+  searchInput.addEventListener("input", () => {
+    state.q = searchInput.value.trim();
+    loadProjects();
+  });
 }
 
-loadItems();
+if (viewToggle) {
+  viewToggle.addEventListener("click", () => {
+    state.view = state.view === "grid" ? "list" : "grid";
+    viewToggle.textContent = state.view === "grid" ? "Вид: список" : "Вид: сетка";
+    viewToggle.setAttribute("aria-pressed", String(state.view === "list"));
+    loadProjects();
+  });
+}
+
+loadTags();
+loadProjects();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

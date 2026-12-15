@@ -1,4 +1,4 @@
-const CACHE = "shopping-cache-v1";
+const CACHE = "portfolio-cache-v1";
 const ASSETS = [
   "/",
   "/about",

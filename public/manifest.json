@@ -1,7 +1,7 @@
 {
-  "name": "Список покупок",
-  "short_name": "Покупки",
-  "description": "Список покупок: Node.js, Express, SQLite (вариант 17)",
+  "name": "Портфолио проектов",
+  "short_name": "Портфолио",
+  "description": "Портфолио проектов: Node.js, Express, SQLite (вариант 17)",
   "lang": "ru",
   "start_url": "/",
   "scope": "/",

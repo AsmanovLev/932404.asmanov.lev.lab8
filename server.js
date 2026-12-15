@@ -5,7 +5,7 @@ const store = require("./db");
 const app = express();
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, "public");
-const PRIORITIES = ["LOW", "MEDIUM", "HIGH"];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 app.use(express.json());
 app.use(express.static(PUBLIC));
@@ -13,48 +13,59 @@ app.use(express.static(PUBLIC));
 app.get("/", (req, res) => res.sendFile(path.join(PUBLIC, "index.html")));
 app.get("/about", (req, res) => res.sendFile(path.join(PUBLIC, "about.html")));
 
-function parsePriority(value) {
-  return typeof value === "string" ? value.trim().toUpperCase() : "";
+function normalize(body) {
+  const data = body ?? {};
+  return {
+    title: typeof data.title === "string" ? data.title.trim() : "",
+    description: typeof data.description === "string" ? data.description.trim() : "",
+    tech_stack: typeof data.tech_stack === "string" ? data.tech_stack.trim() : "",
+    link: typeof data.link === "string" ? data.link.trim() : "",
+    date: typeof data.date === "string" ? data.date.trim() : "",
+  };
 }
 
-app.get("/api/shopping", (req, res) => {
-  const priority = req.query.priority === undefined ? null : parsePriority(String(req.query.priority));
+function validate(project) {
+  if (!project.title) return "title is required";
+  if (!DATE_RE.test(project.date)) return "date must be YYYY-MM-DD";
+  if (project.link && !/^https?:\/\//i.test(project.link)) return "link must start with http(s)://";
+  return null;
+}
 
-  if (priority !== null && !PRIORITIES.includes(priority)) {
-    return res.status(400).json({ error: "Unknown priority" });
-  }
-
-  res.json(store.getAll(priority));
+app.get("/api/projects", (req, res) => {
+  const q = typeof req.query.q === "string" ? req.query.q : "";
+  const tech = typeof req.query.tech === "string" ? req.query.tech : "";
+  res.json(store.getAll({ q, tech }));
 });
 
-app.post("/api/shopping", (req, res) => {
-  const { item_name, priority } = req.body ?? {};
-
-  if (typeof item_name !== "string" || item_name.trim() === "") {
-    return res.status(400).json({ error: "item_name is required" });
-  }
-
-  const normalizedPriority = priority === undefined ? "MEDIUM" : parsePriority(priority);
-  if (!PRIORITIES.includes(normalizedPriority)) {
-    return res.status(400).json({ error: "Unknown priority" });
-  }
-
-  res.status(201).json(store.create(item_name.trim(), normalizedPriority));
+app.get("/api/tech", (req, res) => {
+  res.json(store.listTech());
 });
 
-app.patch("/api/shopping/:id", (req, res) => {
-  const item = store.togglePurchased(Number(req.params.id));
-  if (!item) {
-    return res.status(404).json({ error: "Not found" });
-  }
-  res.json(item);
+app.get("/api/projects/:id", (req, res) => {
+  const project = store.getById(Number(req.params.id));
+  if (!project) return res.status(404).json({ error: "Not found" });
+  res.json(project);
 });
 
-app.delete("/api/shopping/:id", (req, res) => {
-  const removed = store.remove(Number(req.params.id));
-  if (!removed) {
-    return res.status(404).json({ error: "Not found" });
-  }
+app.post("/api/projects", (req, res) => {
+  const project = normalize(req.body);
+  const error = validate(project);
+  if (error) return res.status(400).json({ error });
+  res.status(201).json(store.create(project));
+});
+
+app.put("/api/projects/:id", (req, res) => {
+  const project = normalize(req.body);
+  const error = validate(project);
+  if (error) return res.status(400).json({ error });
+
+  const updated = store.update(Number(req.params.id), project);
+  if (!updated) return res.status(404).json({ error: "Not found" });
+  res.json(updated);
+});
+
+app.delete("/api/projects/:id", (req, res) => {
+  if (!store.remove(Number(req.params.id))) return res.status(404).json({ error: "Not found" });
   res.status(204).end();
 });
 

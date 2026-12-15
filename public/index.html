@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Список покупок — ЛР7</title>
+    <title>Портфолио проектов — ЛР8</title>
     <meta name="theme-color" content="#0b7d7d" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" href="/icon-192.png" />
@@ -12,49 +12,55 @@
   <body>
     <div class="page">
       <header class="chunky-bar">
-        <h1 class="site-title">Список покупок</h1>
+        <h1 class="site-title">Портфолио проектов</h1>
         <nav class="nav" aria-label="Разделы">
-          <a href="/">Список</a>
+          <a href="/">Проекты</a>
           <a href="/about">О проекте</a>
         </nav>
       </header>
 
       <main>
-        <section class="card" aria-labelledby="add-title">
-          <h2 class="section-title" id="add-title">Новая покупка</h2>
-          <form class="row" id="add-form">
-            <label for="item-name">Название</label>
-            <input id="item-name" type="text" placeholder="Молоко" maxlength="100" />
-            <label for="priority">Приоритет</label>
-            <select id="priority">
-              <option value="HIGH">HIGH</option>
-              <option value="MEDIUM" selected>MEDIUM</option>
-              <option value="LOW">LOW</option>
-            </select>
-            <button class="btn" type="submit">Добавить</button>
-          </form>
+        <section class="card" aria-labelledby="toolbar-title">
+          <h2 class="section-title" id="toolbar-title">Фильтры</h2>
+          <div class="row">
+            <label for="search">Поиск</label>
+            <input id="search" type="search" placeholder="Название проекта" />
+            <button class="btn" id="add-project" type="button">Добавить проект</button>
+            <button class="btn btn-secondary" id="view-toggle" type="button" aria-pressed="false">
+              Вид: список
+            </button>
+          </div>
+          <div class="tags" id="tags" aria-label="Фильтр по технологиям"></div>
           <p class="muted" id="status" role="status"></p>
         </section>
 
-        <section class="card" aria-labelledby="list-title">
-          <h2 class="section-title" id="list-title">Покупки</h2>
-          <div class="row">
-            <label for="filter">Фильтр</label>
-            <select id="filter">
-              <option value="">Все</option>
-              <option value="HIGH">HIGH</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="LOW">LOW</option>
-            </select>
-          </div>
-          <ul class="shopping-list" id="list"></ul>
-        </section>
+        <section id="projects" class="projects grid" aria-label="Список проектов"></section>
       </main>
 
       <footer>
         <p>© 2026 Лев Асманов · вариант 17 · Node.js + Express + SQLite</p>
       </footer>
     </div>
+
+    <dialog class="modal" id="project-dialog">
+      <form id="project-form" class="modal-form">
+        <h2 class="section-title" id="dialog-title">Новый проект</h2>
+        <label for="title">Название</label>
+        <input id="title" name="title" type="text" required maxlength="120" />
+        <label for="description">Описание</label>
+        <textarea id="description" name="description" rows="3" maxlength="500"></textarea>
+        <label for="tech_stack">Стек (через запятую)</label>
+        <input id="tech_stack" name="tech_stack" type="text" placeholder="javascript, express, sqlite" />
+        <label for="link">Ссылка</label>
+        <input id="link" name="link" type="url" placeholder="https://github.com/..." />
+        <label for="date">Дата</label>
+        <input id="date" name="date" type="date" required />
+        <div class="row">
+          <button class="btn" type="submit">Сохранить</button>
+          <button class="btn btn-secondary" id="cancel" type="button">Отмена</button>
+        </div>
+      </form>
+    </dialog>
 
     <script src="/app.js"></script>
   </body>
